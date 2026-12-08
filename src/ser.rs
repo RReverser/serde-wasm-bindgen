@@ -1,11 +1,10 @@
 use js_sys::{Array, JsString, Map, Number, Object, Uint8Array};
 use serde::ser::{self, Error as _, Serialize};
-use wasm_bindgen::convert::RefFromWasmAbi;
-use wasm_bindgen::prelude::*;
 use wasm_bindgen::JsCast;
+use wasm_bindgen::prelude::*;
 
 use crate::preserve::PRESERVED_VALUE_MAGIC;
-use crate::{static_str_to_js, Error, ObjectExt};
+use crate::{Error, ObjectExt, static_str_to_js};
 
 type Result<T = JsValue> = super::Result<T>;
 
@@ -442,11 +441,13 @@ impl<'s> ser::Serializer for &'s Serializer {
         value: &T,
     ) -> Result {
         if name == PRESERVED_VALUE_MAGIC {
-            let abi = value.serialize(self)?.unchecked_into_f64() as u32;
-            // `PreservedValueSerWrapper` gives us ABI of a reference to a `JsValue` that is
-            // guaranteed to be alive only during this call.
-            // We must clone it before giving away the value to the caller.
-            return Ok(unsafe { JsValue::ref_from_abi(abi) }.as_ref().clone());
+            // `PreservedValueSerWrapper` stashed the value and smuggled its
+            // stash slot to us as a `u32` (which we serialize as a plain JS
+            // number under any configuration); pop the value right back out.
+            let slot = value.serialize(self)?.unchecked_into_f64() as u32;
+            return crate::preserve::take_stashed(slot).ok_or_else(|| {
+                Error::custom("preserved value was not stashed by serde-wasm-bindgen")
+            });
         }
         value.serialize(self)
     }
