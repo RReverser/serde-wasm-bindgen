@@ -114,6 +114,15 @@ By default, Rust ⬄ JavaScript conversions in `serde-wasm-bindgen` follow this 
 The first two columns show idiomatic representations on Rust and JavaScript sides, while the 3rd column shows which JavaScript values
 are additionally supported when deserializing from JavaScript to the Rust type.
 
+### Additional JavaScript properties
+
+When Serde requests direct struct deserialization from a plain JavaScript
+object, `from_value` looks up the field names supplied by Serde. Extra
+enumerable string-keyed properties are ignored even with
+`#[serde(deny_unknown_fields)]`. For a strict check, use a separate struct
+with a flattened map to collect the extra fields and require the map to be
+empty. See [the example in issue #39](https://github.com/RReverser/serde-wasm-bindgen/issues/39#issuecomment-1372332074).
+
 ### Serializer configuration options
 
 You can customize serialization from Rust to JavaScript by setting the following options on the [`Serializer::new()`](https://docs.rs/serde-wasm-bindgen/latest/serde_wasm_bindgen/struct.Serializer.html) instance (all default to false):
