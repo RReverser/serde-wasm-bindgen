@@ -8,7 +8,7 @@ Initially this library was created while working for [@Cloudflare](https://githu
 
 ## Usage
 
-Copied almost verbatim from the [`wasm-bindgen` guide](https://rustwasm.github.io/wasm-bindgen/reference/arbitrary-data-with-serde.html#serializing-and-deserializing-arbitrary-data-into-and-from-jsvalue-with-serde):
+Copied almost verbatim from the [`wasm-bindgen` guide](https://wasm-bindgen.github.io/wasm-bindgen/reference/arbitrary-data-with-serde.html#serializing-and-deserializing-arbitrary-data-into-and-from-jsvalue-with-serde):
 
 ### Add dependencies
 
