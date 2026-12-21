@@ -924,6 +924,26 @@ fn serde_default_fields() {
 }
 
 #[wasm_bindgen_test]
+fn serde_default_fields_present_undefined() {
+    #[derive(Deserialize)]
+    struct Struct {
+        #[serde(default)]
+        flag: bool,
+        opt_field: Option<String>,
+    }
+
+    // The keys are present, with `undefined` values, as a JS spread of
+    // optional properties leaves them: `JSON.stringify` would drop them.
+    let obj = Object::new();
+    js_sys::Reflect::set(&obj, &"flag".into(), &JsValue::UNDEFINED).unwrap();
+    js_sys::Reflect::set(&obj, &"opt_field".into(), &JsValue::UNDEFINED).unwrap();
+
+    let value: Struct = from_value(obj.into()).unwrap();
+    assert!(!value.flag);
+    assert_eq!(value.opt_field, None);
+}
+
+#[wasm_bindgen_test]
 fn field_aliases() {
     #[derive(Debug, Serialize, Deserialize, PartialEq)]
     struct Struct {
