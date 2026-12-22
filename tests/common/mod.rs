@@ -833,6 +833,35 @@ fn maps_objects_string_key() {
 }
 
 #[wasm_bindgen_test]
+fn flattened_structs() {
+    #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+    struct Inner {
+        b: i32,
+    }
+
+    #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+    struct Outer {
+        a: i32,
+        #[serde(flatten)]
+        inner: Inner,
+    }
+
+    let src = Outer {
+        a: 1,
+        inner: Inner { b: 2 },
+    };
+
+    // Serde serializes structs with flattened fields as maps.
+    let map = test_via_round_trip_with_config(src.clone(), &SERIALIZER)
+        .dyn_into::<js_sys::Map>()
+        .unwrap();
+    assert_eq!(map.get(&"a".into()), 1);
+    assert_eq!(map.get(&"b".into()), 2);
+
+    test_via_json_with_config(src, &MAP_OBJECT_SERIALIZER);
+}
+
+#[wasm_bindgen_test]
 fn serialize_json_compatible() {
     #[derive(Debug, Serialize, Deserialize, PartialEq, Eq)]
     struct Struct {

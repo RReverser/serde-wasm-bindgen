@@ -114,6 +114,13 @@ By default, Rust ⬄ JavaScript conversions in `serde-wasm-bindgen` follow this 
 The first two columns show idiomatic representations on Rust and JavaScript sides, while the 3rd column shows which JavaScript values
 are additionally supported when deserializing from JavaScript to the Rust type.
 
+### Structs with `#[serde(flatten)]`
+
+Serde serializes structs with a `#[serde(flatten)]` field as maps, so `to_value`
+returns a JavaScript `Map` for them, which `JSON.stringify` shows as `{}`. To get
+plain objects, for these structs as well as for Rust maps, use the
+`serialize_maps_as_objects` option below.
+
 ### Additional JavaScript properties
 
 When Serde requests direct struct deserialization from a plain JavaScript
