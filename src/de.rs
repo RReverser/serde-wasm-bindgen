@@ -179,6 +179,12 @@ impl<'de> IntoDeserializer<'de, Error> for Deserializer {
     }
 }
 
+/// Same as `Number.isSafeInteger`, without a call to JS.
+fn safe_integer(v: f64) -> Option<i64> {
+    let int = v as i64;
+    (int as f64 == v && v.abs() <= Number::MAX_SAFE_INTEGER).then_some(int)
+}
+
 /// Destructures a JS `[key, value]` pair into a tuple of [`Deserializer`]s.
 fn convert_pair(pair: JsValue) -> (Deserializer, Deserializer) {
     let pair = pair.unchecked_into::<Array>();
@@ -186,6 +192,14 @@ fn convert_pair(pair: JsValue) -> (Deserializer, Deserializer) {
 }
 
 impl Deserializer {
+    /// Reads keys and values as two arrays, so that JS doesn't allocate a pair per property.
+    fn deserialize_object_as_map<'de, V: de::Visitor<'de>>(&self, visitor: V) -> Result<V::Value> {
+        let obj = self.value.unchecked_ref::<Object>();
+        let keys = Object::keys(obj).into_iter().map(Deserializer::from);
+        let values = Object::values(obj).into_iter().map(Deserializer::from);
+        visitor.visit_map(MapDeserializer::new(keys.zip(values)))
+    }
+
     fn as_object_entries(&self) -> Option<Array> {
         if self.value.is_object() {
             Some(Object::entries(self.value.unchecked_ref()))
@@ -287,6 +301,13 @@ impl<'de> de::Deserializer<'de> for Deserializer {
             // to JS definitions, but, unfortunately, WebIDL generates missing values as `null`
             // and we probably want to support these as well.
             visitor.visit_unit()
+        } else if let Some(v) = self.value.as_f64() {
+            match safe_integer(v) {
+                Some(v) => visitor.visit_i64(v),
+                None => visitor.visit_f64(v),
+            }
+        } else if let Some(v) = self.value.as_string() {
+            visitor.visit_string(v)
         } else if let Some(v) = self.value.as_bool() {
             visitor.visit_bool(v)
         } else if self.value.is_bigint() {
@@ -297,14 +318,6 @@ impl<'de> de::Deserializer<'de> for Deserializer {
                     Err(_) => Err(de::Error::custom("Couldn't deserialize i64 or u64 from a BigInt outside i64::MIN..u64::MAX bounds"))
                 }
             }
-        } else if let Some(v) = self.value.as_f64() {
-            if Number::is_safe_integer(&self.value) {
-                visitor.visit_i64(v as i64)
-            } else {
-                visitor.visit_f64(v)
-            }
-        } else if let Some(v) = self.value.as_string() {
-            visitor.visit_string(v)
         } else if Array::is_array(&self.value) {
             self.deserialize_seq(visitor)
         } else if let Some(bytes) = self.as_bytes() {
@@ -552,10 +565,8 @@ impl<'de> de::Deserializer<'de> for Deserializer {
     fn deserialize_map<V: de::Visitor<'de>>(self, visitor: V) -> Result<V::Value> {
         match js_sys::try_iter(&self.value)? {
             Some(iter) => visitor.visit_map(MapAccess::new(iter)),
-            None => match self.as_object_entries() {
-                Some(arr) => visitor.visit_map(MapDeserializer::new(arr.iter().map(convert_pair))),
-                None => self.invalid_type(visitor),
-            },
+            None if self.value.is_object() => self.deserialize_object_as_map(visitor),
+            None => self.invalid_type(visitor),
         }
     }
 
