@@ -102,10 +102,10 @@ pub fn to_value<T: serde::ser::Serialize + ?Sized>(value: &T) -> Result<JsValue>
 /// will return a JsValue representing an object with two fields (`int_field` and `js_field`), where
 /// `js_field` will be an `Int8Array` pointing to the same underlying JavaScript object as `s.js_field` does.
 pub mod preserve {
-    use serde::{de::Error, Deserialize, Serialize};
+    use serde::{Deserialize, Serialize, de::Error};
     use wasm_bindgen::{
-        convert::{FromWasmAbi, IntoWasmAbi},
         JsCast, JsValue,
+        convert::{FromWasmAbi, IntoWasmAbi},
     };
 
     // Some arbitrary string that no one will collide with unless they try.
