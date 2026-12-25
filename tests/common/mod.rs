@@ -96,9 +96,9 @@ fn sample_js_values() -> Vec<(ValueKind, JsValue)> {
         (ValueKind::Boolean, JsValue::TRUE),
         (ValueKind::PosFloat, JsValue::from(0.5)),
         (ValueKind::NegFloat, JsValue::from(-0.5)),
-        (ValueKind::NaN, JsValue::from(std::f64::NAN)),
-        (ValueKind::PosInfinity, JsValue::from(std::f64::INFINITY)),
-        (ValueKind::NegInfinity, JsValue::from(-std::f64::INFINITY)),
+        (ValueKind::NaN, JsValue::from(f64::NAN)),
+        (ValueKind::PosInfinity, JsValue::from(f64::INFINITY)),
+        (ValueKind::NegInfinity, JsValue::from(-f64::INFINITY)),
         (ValueKind::PosInt, JsValue::from(1)),
         (ValueKind::NegInt, JsValue::from(-1)),
         (ValueKind::PosBigInt, JsValue::from(BigInt::from(1_i64))),
@@ -466,7 +466,7 @@ fn bytes() {
     // Convert to a JS value
     let value = to_value(&serde_bytes::Bytes::new(&src)).unwrap();
     // Modify the original storage to make sure that JS value is a copy.
-    src[0] = 10;
+    std::hint::black_box(&mut src)[0] = 10;
 
     // Make sure the JS value is a Uint8Array
     let res = value.dyn_ref::<js_sys::Uint8Array>().unwrap();

@@ -203,11 +203,9 @@ impl Deserializer {
 
         let v = if let Some(v) = self.value.dyn_ref::<Uint8Array>() {
             v
-        } else if let Some(v) = self.value.dyn_ref::<ArrayBuffer>() {
-            temp = Uint8Array::new(v);
-            &temp
         } else {
-            return None;
+            temp = Uint8Array::new(self.value.dyn_ref::<ArrayBuffer>()?);
+            &temp
         };
 
         Some(v.to_vec())
@@ -481,12 +479,10 @@ impl<'de> de::Deserializer<'de> for Deserializer {
     /// but if we get a hint that they're expected, this methods allows to avoid heap allocations
     /// of an intermediate `String` by directly converting numeric codepoints instead.
     fn deserialize_char<V: de::Visitor<'de>>(self, visitor: V) -> Result<V::Value> {
-        if let Some(s) = self.value.dyn_ref::<JsString>() {
-            if let Some(c) = s.as_char() {
-                return visitor.visit_char(c);
-            }
+        match self.value.dyn_ref().and_then(JsString::as_char) {
+            Some(c) => visitor.visit_char(c),
+            None => self.invalid_type(visitor),
         }
-        self.invalid_type(visitor)
     }
 
     /// Deserializes `undefined` or `null` into `None` and any other value into `Some(value)`.
