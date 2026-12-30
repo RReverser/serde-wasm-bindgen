@@ -6,7 +6,7 @@ use wasm_bindgen::convert::IntoWasmAbi;
 use wasm_bindgen::{JsCast, JsValue, UnwrapThrowExt};
 
 use crate::preserve::PRESERVED_VALUE_MAGIC;
-use crate::{static_str_to_js, Error, ObjectExt, Result};
+use crate::{Error, ObjectExt, Result, static_str_to_js};
 
 /// Provides [`de::SeqAccess`] from any JS iterator.
 struct SeqAccess {
@@ -269,6 +269,17 @@ impl Deserializer {
         }
     }
 
+    /// Like [`js_sys::try_iter`], but returns `None` for a primitive value,
+    /// such as a string or a number. `js_sys::try_iter` looks up
+    /// `Symbol.iterator` with `Reflect.get`, which throws a `TypeError` for
+    /// a primitive, and that error does not say what was expected.
+    fn try_iter(&self) -> Result<Option<js_sys::IntoIter>> {
+        if !self.value.is_object() {
+            return Ok(None);
+        }
+        Ok(js_sys::try_iter(&self.value)?)
+    }
+
     fn deserialize_from_array<'de, V: de::Visitor<'de>>(
         &self,
         visitor: V,
@@ -517,7 +528,7 @@ impl<'de> de::Deserializer<'de> for Deserializer {
     fn deserialize_seq<V: de::Visitor<'de>>(self, visitor: V) -> Result<V::Value> {
         if let Some(arr) = self.value.dyn_ref::<Array>() {
             self.deserialize_from_array(visitor, arr)
-        } else if let Some(iter) = js_sys::try_iter(&self.value)? {
+        } else if let Some(iter) = self.try_iter()? {
             visitor.visit_seq(SeqAccess { iter })
         } else {
             self.invalid_type(visitor)
@@ -550,7 +561,7 @@ impl<'de> de::Deserializer<'de> for Deserializer {
     ///  - A Rust key-value map ([`HashMap`](std::collections::HashMap), [`BTreeMap`](std::collections::BTreeMap), etc.).
     ///  - A typed Rust structure with `#[derive(Deserialize)]`.
     fn deserialize_map<V: de::Visitor<'de>>(self, visitor: V) -> Result<V::Value> {
-        match js_sys::try_iter(&self.value)? {
+        match self.try_iter()? {
             Some(iter) => visitor.visit_map(MapAccess::new(iter)),
             None => match self.as_object_entries() {
                 Some(arr) => visitor.visit_map(MapDeserializer::new(arr.iter().map(convert_pair))),
