@@ -767,6 +767,40 @@ fn sequences() {
 }
 
 #[wasm_bindgen_test]
+fn sequences_from_primitives() {
+    // A primitive is not iterable for a sequence, and the error says what was
+    // expected rather than coming from looking up `Symbol.iterator`
+    assert_eq!(
+        from_value::<Vec<String>>(JsValue::from("xyz"))
+            .unwrap_err()
+            .to_string(),
+        Error::custom("invalid type: string \"xyz\", expected a sequence").to_string()
+    );
+    assert_eq!(
+        from_value::<Vec<String>>(JsValue::from(5))
+            .unwrap_err()
+            .to_string(),
+        Error::custom("invalid type: floating point `5.0`, expected a sequence").to_string()
+    );
+    assert_eq!(
+        from_value::<Vec<Vec<String>>>(js_sys::Array::of1(&JsValue::from("xyz")).into())
+            .unwrap_err()
+            .to_string(),
+        Error::custom("invalid type: string \"xyz\", expected a sequence").to_string()
+    );
+}
+
+#[wasm_bindgen_test]
+fn maps_from_primitives() {
+    assert_eq!(
+        from_value::<std::collections::BTreeMap<String, String>>(JsValue::from("xyz"))
+            .unwrap_err()
+            .to_string(),
+        Error::custom("invalid type: string \"xyz\", expected a map").to_string()
+    );
+}
+
+#[wasm_bindgen_test]
 fn maps() {
     #[derive(Debug, Serialize, Deserialize, PartialEq, Eq, Hash)]
     struct Struct<A, B> {
